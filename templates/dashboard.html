@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM — {{ user_name if not no_workspace else 'setup' }}</title>
+<style>
+  :root {
+    color-scheme: light;
+    --plane: #f9f9f7; --surface: #fcfcfb;
+    --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --hairline: #e1e0d9; --border: rgba(11,11,11,0.10);
+    --critical: #d03b3b; --warning: #fab219; --good: #0ca30c; --accent: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --plane: #0d0d0d; --surface: #1a1a19;
+      --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+      --hairline: #2c2c2a; --border: rgba(255,255,255,0.10);
+      --accent: #3987e5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--plane); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 19px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
+       color: var(--ink-2); margin: 26px 0 10px; }
+  .spacer { flex: 1; }
+  .card { background: var(--surface); border: 1px solid var(--border);
+          border-radius: 10px; padding: 14px 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile .num { font-size: 26px; font-weight: 650; }
+  .tile .lbl { color: var(--ink-2); font-size: 12px; }
+  .tile.bad .num  { color: var(--critical); }
+  .card:has(> table) { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  td, th { padding: 7px 8px; text-align: left; vertical-align: middle;
+           border-top: 1px solid var(--hairline); }
+  tr:first-child td { border-top: none; }
+  .due-cell { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .badge { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .badge::before { content: "●"; margin-right: 4px; }
+  .badge.overdue { color: var(--critical); }
+  .badge.soon::before { color: var(--warning); }
+  .badge.soon { color: var(--ink-2); }
+  .ctx { color: var(--muted); font-size: 12px; }
+  form.inline { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+  input[type=text] {
+    background: var(--plane); color: var(--ink); border: 1px solid var(--hairline);
+    border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px;
+  }
+  input.short { width: 90px; }
+  button {
+    background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { color: #fff; filter: brightness(1.08); }
+  button.danger:hover { border-color: var(--critical); color: var(--critical); }
+  .companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+               gap: 12px; align-items: start; }
+  .co-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .co-head b { font-size: 15px; }
+  .proj { border-top: 1px solid var(--hairline); padding-top: 8px; margin-top: 8px; }
+  .proj-head { display: flex; align-items: center; gap: 8px; color: var(--ink-2);
+               font-weight: 600; font-size: 13px; }
+  ul.tasks { list-style: none; margin: 6px 0; padding: 0; }
+  ul.tasks li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  ul.tasks .title { flex: 1; min-width: 0; }
+  ul.tasks .when { font-size: 12px; white-space: nowrap; color: var(--ink-2);
+                   font-variant-numeric: tabular-nums; }
+  ul.tasks .when.overdue { color: var(--critical); font-weight: 600; }
+  .empty { color: var(--muted); font-style: italic; }
+  .flash { background: var(--surface); border: 1px solid var(--warning);
+           border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; }
+  .done-row .title { color: var(--ink-2); text-decoration: line-through; }
+  details.snooze { display: inline-block; }
+  details.snooze summary { cursor: pointer; list-style: none; }
+  details.snooze summary::-webkit-details-marker { display: none; }
+  details.snooze[open] { position: relative; }
+  details.snooze[open] .pop {
+    position: absolute; right: 0; top: 24px; z-index: 5; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.15);
+  }
+  select { background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+           border-radius: 6px; padding: 4px 8px; font: inherit; }
+  .hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>📇 CRM dashboard</h1>
+    {% if not no_workspace %}
+      {% if users|length > 1 %}
+      <form class="inline" method="get" action="/">
+        <select name="u" onchange="this.form.submit()">
+          {% for u in users %}
+          <option value="{{ u['chat_id'] }}" {{ 'selected' if u['chat_id'] == chat_id }}>
+            {{ u['name'] or u['chat_id'] }}
+          </option>
+          {% endfor %}
+        </select>
+      </form>
+      {% else %}
+      <span class="hint">workspace: {{ user_name }}</span>
+      {% endif %}
+    {% endif %}
+    <span class="spacer"></span>
+    <span class="hint">shared database with the Telegram bot — either can be off</span>
+  </header>
+
+  {% with messages = get_flashed_messages() %}
+    {% for m in messages %}<div class="flash">⚠️ {{ m }}</div>{% endfor %}
+  {% endwith %}
+
+  {% if no_workspace %}
+    <div class="card" style="max-width:560px">
+      <p><b>No workspace yet.</b></p>
+      <p>Either message your Telegram bot and send <code>/start</code> (recommended —
+         that's what enables reminders), then refresh this page…</p>
+      <p>…or create a local, web-only workspace now:</p>
+      <form class="inline" method="post" action="/workspace">
+        <input type="text" name="name" placeholder="Workspace name" required>
+        <button class="primary">Create workspace</button>
+      </form>
+    </div>
+  {% else %}
+
+  <div class="tiles">
+    <div class="card tile"><div class="num">{{ stats.open }}</div><div class="lbl">Open tasks</div></div>
+    <div class="card tile {{ 'bad' if stats.overdue }}"><div class="num">{{ stats.overdue }}</div><div class="lbl">Overdue</div></div>
+    <div class="card tile"><div class="num">{{ stats.week }}</div><div class="lbl">Due in 7 days</div></div>
+    <div class="card tile"><div class="num">{{ stats.companies }}</div><div class="lbl">Companies</div></div>
+  </div>
+
+  <h2>⏳ Overdue &amp; due this week</h2>
+  <div class="card">
+    {% if due_list %}
+    <table>
+      {% for t in due_list %}
+      <tr>
+        <td class="due-cell">{{ fmt_due(t['due_at']) }}</td>
+        <td><span class="badge {{ 'overdue' if t['id'] in overdue_ids else 'soon' }}">
+            {{ 'overdue' if t['id'] in overdue_ids else 'soon' }}</span></td>
+        <td>{{ t['title'] }}<div class="ctx">{{ t['company_name'] }} / {{ t['project_name'] }}</div></td>
+        <td style="text-align:right; white-space:nowrap">
+          <form class="inline" method="post" action="/task/{{ t['id'] }}/done">
+            <input type="hidden" name="u" value="{{ chat_id }}"><button>✅ done</button>
+          </form>
+          <details class="snooze"><summary><button type="button">⏰ snooze</button></summary>
+            <div class="pop">
+              <form class="inline" method="post" action="/task/{{ t['id'] }}/snooze">
+                <input type="hidden" name="u" value="{{ chat_id }}">
+                <input type="text" class="short" name="due" placeholder="2d / friday" required>
+                <button class="primary">set</button>
+              </form>
+            </div>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<span class="empty">Nothing overdue or due within 7 days. 🎉</span>{% endif %}
+  </div>
+
+  <h2>🏢 Companies &amp; projects</h2>
+  <form class="inline" method="post" action="/company" style="margin-bottom:12px">
+    <input type="hidden" name="u" value="{{ chat_id }}">
+    <input type="text" name="name" placeholder="New company name" required>
+    <button class="primary">+ Add company</button>
+  </form>
+
+  <div class="companies">
+    {% for c in tree %}
+    <div class="card">
+      <div class="co-head">
+        <b>{{ c.row['name'] }}</b>
+        <span class="spacer"></span>
+        <form class="inline" method="post" action="/company/{{ c.row['id'] }}/delete"
+              onsubmit="return confirm('Delete {{ c.row['name'] }} and ALL its projects and tasks?')">
+          <input type="hidden" name="u" value="{{ chat_id }}"><button class="danger">🗑</button>
+        </form>
+      </div>
+
+      {% for p in c.projects %}
+      <div class="proj">
+        <div class="proj-head">
+          📁 {{ p.row['name'] }}
+          <span class="spacer"></span>
+          <form class="inline" method="post" action="/project/{{ p.row['id'] }}/delete"
+                onsubmit="return confirm('Delete project {{ p.row['name'] }} and its tasks?')">
+            <input type="hidden" name="u" value="{{ chat_id }}"><button class="danger">🗑</button>
+          </form>
+        </div>
+        <ul class="tasks">
+          {% for t in p.tasks %}
+          <li>
+            <form class="inline" method="post" action="/task/{{ t['id'] }}/done">
+              <input type="hidden" name="u" value="{{ chat_id }}"><button title="mark done">☐</button>
+            </form>
+            <span class="title">{{ t['title'] }}</span>
+            {% if t['due_at'] %}
+              <span class="when {{ 'overdue' if t['id'] in overdue_ids }}">{{ fmt_due(t['due_at']) }}</span>
+            {% else %}<span class="when">—</span>{% endif %}
+            <form class="inline" method="post" action="/task/{{ t['id'] }}/delete"
+                  onsubmit="return confirm('Delete this task?')">
+              <input type="hidden" name="u" value="{{ chat_id }}"><button class="danger" title="delete">✕</button>
+            </form>
+          </li>
+          {% else %}<li class="empty">no open tasks</li>{% endfor %}
+        </ul>
+        <form class="inline" method="post" action="/task">
+          <input type="hidden" name="u" value="{{ chat_id }}">
+          <input type="hidden" name="project_id" value="{{ p.row['id'] }}">
+          <input type="text" name="title" placeholder="New task…" required style="width:150px">
+          <input type="text" name="due" class="short" placeholder="due (opt.)">
+          <button>+ add</button>
+        </form>
+      </div>
+      {% endfor %}
+
+      <div class="proj">
+        <form class="inline" method="post" action="/project">
+          <input type="hidden" name="u" value="{{ chat_id }}">
+          <input type="hidden" name="company_id" value="{{ c.row['id'] }}">
+          <input type="text" name="name" placeholder="New project…" required style="width:150px">
+          <button>+ project</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="card empty">No companies yet — add your first one above.</div>
+    {% endfor %}
+  </div>
+
+  {% if done_list %}
+  <h2>✅ Recently completed</h2>
+  <div class="card">
+    <table>
+      {% for t in done_list %}
+      <tr class="done-row">
+        <td class="due-cell">{{ t['done_at'] }}</td>
+        <td><span class="title">{{ t['title'] }}</span>
+            <div class="ctx">{{ t['company_name'] }} / {{ t['project_name'] }}</div></td>
+        <td style="text-align:right">
+          <form class="inline" method="post" action="/task/{{ t['id'] }}/reopen">
+            <input type="hidden" name="u" value="{{ chat_id }}"><button>↩ reopen</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% endif %}
+</div>
+</body>
+</html>

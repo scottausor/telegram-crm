@@ -1,0 +1,17 @@
+# Secrets and your own data - never commit
+.env
+crm.db
+*.db
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Build output
+*.zip
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,4 @@
+python-telegram-bot[job-queue]==21.10
+dateparser==1.2.0
+python-dotenv==1.0.1
+flask==3.0.3
